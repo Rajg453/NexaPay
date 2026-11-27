@@ -1,15 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+// A utility wrapper around fetch that automatically adds the JWT token to requests
 
-// Use environment variable if provided (e.g. on Render, Vercel, or Netlify), 
-// otherwise fallback to localhost/local IP for local development.
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web'
-  ? 'http://localhost:5000/api'
-  : 'http://10.175.222.213:5000/api');
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
-  // Use AsyncStorage instead of localStorage for mobile
-  const token = await AsyncStorage.getItem('token');
+  const token = localStorage.getItem('token');
   
   const headers = new Headers(options.headers || {});
   
@@ -26,6 +20,7 @@ export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
 
   const response = await fetch(`${BASE_URL}${endpoint}`, config);
   
+  // We parse the JSON. If the response is not ok, we throw an error with the backend's message.
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
