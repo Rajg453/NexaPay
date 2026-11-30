@@ -252,6 +252,39 @@ export const Recharge = () => {
         </div>
       </div>
 
+      {/* Automated 18% GST Tax Breakdown */}
+      {Number(amount) > 0 && (() => {
+        const baseAmount = Number(amount);
+        const gstAmount = Number((baseAmount * 0.18).toFixed(2));
+        const totalPayable = Number((baseAmount + gstAmount).toFixed(2));
+        return (
+          <div style={{
+            padding: '14px 16px',
+            borderRadius: '12px',
+            backgroundColor: '#fdf2f8',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            fontSize: '14px'
+          }}>
+            <div className="flex-row">
+              <span style={{ color: 'var(--text-muted)' }}>Base Bill Amount</span>
+              <span style={{ fontWeight: 600 }}>₹{baseAmount.toFixed(2)}</span>
+            </div>
+            <div className="flex-row">
+              <span style={{ color: 'var(--text-muted)' }}>GST (18%)</span>
+              <span style={{ fontWeight: 600 }}>₹{gstAmount.toFixed(2)}</span>
+            </div>
+            <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '4px 0' }} />
+            <div className="flex-row">
+              <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>Total Payable</span>
+              <span style={{ fontWeight: 700, color: 'var(--primary)' }}>₹{totalPayable.toFixed(2)}</span>
+            </div>
+          </div>
+        );
+      })()}
+
       <button 
         onClick={handleInitialPaymentClick}
         disabled={status === 'loading' || !amount}
@@ -267,10 +300,12 @@ export const Recharge = () => {
           cursor: 'pointer',
           opacity: (status === 'loading' || !amount) ? 0.7 : 1,
           transition: 'opacity 0.2s ease',
-          boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+          boxShadow: '0 4px 12px rgba(236, 72, 153, 0.3)'
         }}
       >
-        {status === 'loading' ? 'Processing...' : `Pay ₹${amount || '0'}`}
+        {status === 'loading'
+          ? 'Processing...'
+          : `Pay ₹${Number(amount) > 0 ? (Number(amount) * 1.18).toFixed(2) : '0'}`}
       </button>
 
       {/* Security Code Modal (UPI PIN / CVV Simulation) */}

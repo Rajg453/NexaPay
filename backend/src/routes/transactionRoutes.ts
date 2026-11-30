@@ -338,4 +338,54 @@ router.post('/withdraw', protect, async (req: AuthRequest, res: Response): Promi
   }
 });
 
+// @desc    Send money to a mobile number from wallet
+// @route   POST /api/transactions/send-mobile
+// @access  Private
+router.post('/send-mobile', protect, async (req: AuthRequest, res: Response): Promise<void | Response> => {
+  try {
+    const { mobileNumber, recipientName, amount, note } = req.body;
+    const transferAmount = Number(amount);
+
+    if (!mobileNumber || !/^\d{10}$/.test(String(mobileNumber).trim())) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number' });
+    }
+
+    if (!transferAmount || transferAmount <= 0) {
+      return res.status(400).json({ error: 'Please enter a valid amount greater than 0' });
+    }
+
+    const senderWallet = await Wallet.findOne({ user: req.user._id });
+    if (!senderWallet) {
+      return res.status(404).json({ error: 'Wallet not found' });
+    }
+
+    if (senderWallet.balance < transferAmount) {
+      return res.status(400).json({ error: 'Insufficient wallet balance' });
+    }
+
+    // Deduct from sender's wallet
+    senderWallet.balance = Number((senderWallet.balance - transferAmount).toFixed(2));
+    await senderWallet.save();
+
+    const label = recipientName ? `${recipientName} (${mobileNumber})` : mobileNumber;
+    const tx = await Transaction.create({
+      senderId: req.user._id,
+      title: note ? `To ${label} - ${note}` : `To ${label}`,
+      amount: transferAmount,
+      type: 'TRANSFER',
+      status: 'SUCCESS',
+      category: 'Transfer',
+      reference: `MOB_${Date.now()}`,
+    });
+
+    res.status(201).json({
+      message: 'Mobile transfer successful',
+      transaction: tx,
+      newBalance: senderWallet.balance,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;

@@ -25,7 +25,8 @@ export const NexaAI = () => {
     setIsLoading(true);
 
     try {
-      const response = await apiFetch('/ai/advisor', {
+      // Backend mounts aiRoutes at /api, so the route is /api/advisor
+      const response = await apiFetch('/advisor', {
         method: 'POST',
         body: JSON.stringify({ question: text })
       });
@@ -59,9 +60,10 @@ export const NexaAI = () => {
 
   return (
     <>
-      {/* Floating Action Button */}
+      {/* Floating Action Button with Robot Logo */}
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={isOpen ? 'Close AI Assistant' : 'Open AI Assistant'}
         style={{
           position: 'fixed',
           bottom: '30px',
@@ -69,21 +71,35 @@ export const NexaAI = () => {
           width: '60px',
           height: '60px',
           borderRadius: '30px',
-          backgroundColor: '#6366f1',
+          background: 'var(--primary-gradient, linear-gradient(135deg, #f43f5e 0%, #ec4899 55%, #be185d 100%))',
           color: 'white',
           border: 'none',
-          boxShadow: '0 10px 25px rgba(99, 102, 241, 0.5)',
+          boxShadow: '0 10px 25px rgba(236, 72, 153, 0.45)',
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: '28px',
+          fontSize: '24px',
           zIndex: 1000,
           transition: 'transform 0.2s',
           transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)'
         }}
       >
-        {isOpen ? '✖' : '✨'}
+        {isOpen ? (
+          '✖'
+        ) : (
+          /* Clean SVG Robot Icon */
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="2" x2="12" y2="5" />
+            <circle cx="12" cy="2" r="1" fill="currentColor" />
+            <rect x="4" y="6" width="16" height="13" rx="4" />
+            <circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none" />
+            <path d="M9 16h6" />
+            <line x1="2" y1="12" x2="4" y2="12" />
+            <line x1="20" y1="12" x2="22" y2="12" />
+          </svg>
+        )}
       </button>
 
       {/* Chat Interface */}

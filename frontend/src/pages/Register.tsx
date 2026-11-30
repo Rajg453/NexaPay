@@ -33,63 +33,70 @@ export const Register = () => {
   };
 
   return (
-    <div className="glass-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '400px', margin: '0 auto', width: '100%' }}>
-      <h2 style={{ color: 'var(--text-main)', fontSize: '24px', textAlign: 'center' }}>Create Account</h2>
-      <p style={{ color: 'var(--text-muted)', textAlign: 'center' }}>Join NexaPay today</p>
-      
-      {error && <div style={{ color: 'var(--error)', backgroundColor: '#fce8e6', padding: '10px', borderRadius: '8px', textAlign: 'center' }}>{error}</div>}
-      
-      <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-        <div className="flex-col" style={{ gap: '5px' }}>
-          <label style={{ fontSize: '14px', color: 'var(--text-muted)' }}>Name</label>
-          <input 
-            type="text" 
-            placeholder="John Doe" 
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            style={{ 
-              padding: '12px 16px', fontSize: '16px', borderRadius: '12px', border: '1px solid var(--border)', outline: 'none', background: 'var(--card-bg)'
-            }} 
-          />
+    <div className="auth-page">
+      <div className="glass-card auth-card">
+        {/* Brand header */}
+        <div className="auth-brand">
+          <h2 style={{ color: 'var(--text-main)', fontSize: '26px', fontWeight: '800', margin: 0 }}>
+            Create Account
+          </h2>
+          <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '14px' }}>
+            Join NexaPay today
+          </p>
         </div>
 
-        <div className="flex-col" style={{ gap: '5px' }}>
-          <label style={{ fontSize: '14px', color: 'var(--text-muted)' }}>Email</label>
-          <input 
-            type="email" 
-            placeholder="Enter your email" 
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{ 
-              padding: '12px 16px', fontSize: '16px', borderRadius: '12px', border: '1px solid var(--border)', outline: 'none', background: 'var(--card-bg)'
-            }} 
-          />
-        </div>
-        
-        <div className="flex-col" style={{ gap: '5px' }}>
-          <label style={{ fontSize: '14px', color: 'var(--text-muted)' }}>Password</label>
-          <input 
-            type="password" 
-            placeholder="Create a strong password" 
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            style={{ 
-              padding: '12px 16px', fontSize: '16px', borderRadius: '12px', border: '1px solid var(--border)', outline: 'none', background: 'var(--card-bg)'
-            }} 
-          />
-        </div>
+        {/* Show error message if registration fails */}
+        {error && <div className="auth-error">{error}</div>}
 
-        <button type="submit" className="btn-primary" style={{ marginTop: '10px' }} disabled={isLoading}>
-          {isLoading ? 'Creating Account...' : 'Sign Up'}
-        </button>
-      </form>
+        <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="flex-col" style={{ gap: '6px' }}>
+            <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' }}>Name</label>
+            <input
+              type="text"
+              className="auth-input"
+              placeholder="John Doe"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </div>
 
-      <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '14px' }}>
-        Already have an account? <Link to="/login" style={{ color: 'var(--primary)', fontWeight: '600', textDecoration: 'none' }}>Sign in</Link>
-      </p>
+          <div className="flex-col" style={{ gap: '6px' }}>
+            <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' }}>Email</label>
+            <input
+              type="email"
+              className="auth-input"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="flex-col" style={{ gap: '6px' }}>
+            <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' }}>Password</label>
+            <input
+              type="password"
+              className="auth-input"
+              placeholder="Create a strong password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          <button type="submit" className="btn-primary" style={{ marginTop: '6px', width: '100%' }} disabled={isLoading}>
+            {isLoading ? 'Creating Account...' : 'Sign Up'}
+          </button>
+        </form>
+
+        <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '14px', margin: 0 }}>
+          Already have an account?{' '}
+          <Link to="/login" style={{ color: 'var(--primary)', fontWeight: '700', textDecoration: 'none' }}>
+            Sign in
+          </Link>
+        </p>
+      </div>
     </div>
   );
 };

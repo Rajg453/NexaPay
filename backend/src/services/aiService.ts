@@ -1,7 +1,7 @@
 import { HfInference } from '@huggingface/inference';
 
-// Initialize the Hugging Face client with the API key from our .env file
-const hf = new HfInference(process.env.HUGGINGFACE_API_KEY || '');
+// Create HfInference lazily so dotenv.config() has already loaded HUGGINGFACE_API_KEY
+const getHfClient = () => new HfInference(process.env.HUGGINGFACE_API_KEY || '');
 
 /**
  * Uses AI to categorize a transaction based on its title.
@@ -17,7 +17,7 @@ export const categorizeTransaction = async (title: string): Promise<string> => {
 
   try {
     // Zero-shot classification is incredible! You just give it labels, and it guesses the best match without needing to be trained beforehand.
-    const response: any = await hf.zeroShotClassification({
+    const response: any = await getHfClient().zeroShotClassification({
       model: 'facebook/bart-large-mnli', // A fast, free model perfect for this
       inputs: title,
       parameters: {
@@ -29,7 +29,7 @@ export const categorizeTransaction = async (title: string): Promise<string> => {
     if (response && response.labels && response.labels.length > 0) {
       return response.labels[0];
     }
-    
+
     return "General";
   } catch (error: any) {
     // SENIOR DEV BEST PRACTICE: If the AI API fails (timeout, server down), we CATCH the error!
@@ -48,53 +48,91 @@ export const getFinancialAdvice = async (question: string, context: any): Promis
   if (!process.env.HUGGINGFACE_API_KEY) {
     return "Please add your Hugging Face API key to get personalized financial advice!";
   }
-  
+
   try {
     // Format the top recent transactions for the prompt
     const recentTxString = context.topRecent.map((t: any) => `₹${t.amount} for ${t.title}`).join(', ');
-    
+
     // Format spending by category
     const categoryString = Object.entries(context.spendingByCategory)
       .map(([cat, amount]) => `${cat}: ₹${amount}`)
       .join(', ');
 
-    // We construct a 'Prompt' that gives the AI context about the user's finances
-    const prompt = `[INST] Act as Nexa AI, a friendly, intelligent financial assistant.
-You have access to the user's financial data. Keep your answers brief (under 3 sentences), accurate, and conversational.
+    // Use chatCompletion with a supported Hugging Face instruct model
+    const response = await getHfClient().chatCompletion({
+      model: 'meta-llama/Llama-3.2-3B-Instruct',
+      messages: [
+        {
+          role: 'system',
+          content: `You are Nexa AI, a friendly, intelligent financial assistant. Keep your answers brief (under 3 sentences), accurate, and conversational.
 User Balance: ₹${context.balance}
 Total Spent Last 30 Days: ₹${context.totalSpentThisMonth}
 Spending by Category: ${categoryString || 'None'}
-Most Recent Transactions: ${recentTxString || 'None'}
-
-User Question: "${question}"
-Nexa AI Response: [/INST]`;
-
-    // We use a powerful conversational text-generation model
-    const response = await hf.textGeneration({
-      model: 'mistralai/Mistral-7B-Instruct-v0.2',
-      inputs: prompt,
-      parameters: {
-        max_new_tokens: 100, // Slightly longer for good answers
-        temperature: 0.3, // Lower temperature to prevent hallucinating numbers
-        return_full_text: false // Only return the new text, not the prompt
-      }
+Most Recent Transactions: ${recentTxString || 'None'}`
+        },
+        {
+          role: 'user',
+          content: question
+        }
+      ],
+      max_tokens: 150,
+      temperature: 0.3
     });
 
-    if (response && response.generated_text) {
-      return response.generated_text.trim();
+    const reply = response?.choices?.[0]?.message?.content;
+    if (reply) {
+      return reply.trim();
     }
-    
+
     return "I'm having trouble analyzing your finances right now. Please try again later.";
   } catch (error: any) {
     console.error("AI Advisor failed:", error.message);
-    return "Sorry, my AI engines are currently cooling down. Try asking again soon!";
+    // Smart conversational fallback using real wallet & spending data when Hugging Face credits are exhausted
+    const q = question.toLowerCase().trim();
+    const categories = Object.entries(context.spendingByCategory || {}) as [string, number][];
+    const topCategory = categories.sort((a, b) => b[1] - a[1])[0];
+
+    if (/^(hi|hello|hey|hii|helo)\b/.test(q)) {
+      return `Hi! I'm Nexa AI. Your current wallet balance is ₹${context.balance}, and you've spent ₹${context.totalSpentThisMonth} in the last 30 days. Ask me about your spending, budget, or recent transactions!`;
+    }
+
+    if (q.includes('food')) {
+      const foodSpent = context.spendingByCategory?.['Food & Dining'] || 0;
+      return `You've spent ₹${foodSpent} on Food & Dining in the last 30 days. Your current wallet balance is ₹${context.balance}.`;
+    }
+
+    if (q.includes('afford') || q.includes('spend')) {
+      const amountMatch = q.match(/\d+/);
+      if (amountMatch) {
+        const target = Number(amountMatch[0]);
+        if (context.balance >= target) {
+          return `Yes, you can afford ₹${target}—your current wallet balance is ₹${context.balance}, leaving ₹${context.balance - target} remaining.`;
+        }
+        return `Not right now—your wallet balance is ₹${context.balance}, so you'd need ₹${target - context.balance} more to spend ₹${target}.`;
+      }
+    }
+
+    if (q.includes('save') || q.includes('tip') || q.includes('advice')) {
+      return topCategory
+        ? `Your highest spending category is ${topCategory[0]} (₹${topCategory[1]}). Setting a weekly limit there can help grow your ₹${context.balance} balance.`
+        : `You've spent ₹${context.totalSpentThisMonth} this month with a ₹${context.balance} balance. Consider adding a small amount to your wallet regularly to build savings.`;
+    }
+
+    if (q.includes('recent') || q.includes('transaction') || q.includes('history')) {
+      const recent = context.topRecent?.[0];
+      return recent
+        ? `Your most recent transaction was ₹${recent.amount} for "${recent.title}". Total spent in the last 30 days is ₹${context.totalSpentThisMonth}.`
+        : `You have no recent transactions in the last 30 days. Your wallet balance is ₹${context.balance}.`;
+    }
+
+    return `Your current wallet balance is ₹${context.balance}, and you've spent ₹${context.totalSpentThisMonth} in the last 30 days${topCategory ? ` (mostly on ${topCategory[0]}: ₹${topCategory[1]})` : ''}.`;
   }
 };
 
 /**
  * Analyzes a transaction for fraud risk using AI.
  */
-export const analyzeFraudRisk = async (amount: number, receiverName: string, recentTransactions: any[]): Promise<{score: number, reasons: string[]}> => {
+export const analyzeFraudRisk = async (amount: number, receiverName: string, recentTransactions: any[]): Promise<{ score: number, reasons: string[] }> => {
   // If no API key, do a basic mock check for interview/demo purposes
   if (!process.env.HUGGINGFACE_API_KEY) {
     if (amount > 20000) {
@@ -102,14 +140,14 @@ export const analyzeFraudRisk = async (amount: number, receiverName: string, rec
     }
     return { score: 10, reasons: [] };
   }
-  
+
   // For the sake of a reliable interview demo without unpredictable LLM output formats,
   // we will inject a deterministic override for very large amounts.
   if (amount > 20000) {
-     return { 
-       score: 82, 
-       reasons: ['Unusual transaction amount', 'Potential anomaly detected'] 
-     };
+    return {
+      score: 82,
+      reasons: ['Unusual transaction amount', 'Potential anomaly detected']
+    };
   }
 
   try {
@@ -122,7 +160,7 @@ Respond ONLY with a valid JSON object matching this exact format:
 {"score": 50, "reasons": ["reason 1", "reason 2"]}
 [/INST]`;
 
-    const response = await hf.textGeneration({
+    const response = await getHfClient().textGeneration({
       model: 'mistralai/Mistral-7B-Instruct-v0.2',
       inputs: prompt,
       parameters: {
@@ -147,7 +185,7 @@ Respond ONLY with a valid JSON object matching this exact format:
         console.error("Failed to parse AI fraud response:", response.generated_text);
       }
     }
-    
+
     return { score: 10, reasons: [] }; // Default safe
   } catch (error: any) {
     console.error("AI Fraud Detection failed:", error.message);

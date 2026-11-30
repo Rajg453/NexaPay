@@ -30,6 +30,14 @@ router.get('/fetch/:service', protect, async (req: AuthRequest, res: Response): 
   }
 });
 
+// Helper to calculate 18% GST and total payable amount for bill payments
+const calculateBillTax = (baseAmount: number) => {
+  const taxRate = 0.18;
+  const taxAmount = Number((baseAmount * taxRate).toFixed(2));
+  const totalAmount = Number((baseAmount + taxAmount).toFixed(2));
+  return { baseAmount, taxRate: '18% GST', taxAmount, totalAmount };
+};
+
 // @desc    Simulate paying a utility bill
 // @route   POST /api/bills/pay
 // @access  Private
@@ -37,6 +45,15 @@ router.get('/fetch/:service', protect, async (req: AuthRequest, res: Response): 
 router.post('/pay', protect, fraudDetection, async (req: AuthRequest, res: Response): Promise<void | Response> => {
   try {
     const { service, amount, paymentMethod = 'wallet', bankAccountId } = req.body;
+    const baseAmount = Number(amount);
+
+    if (!baseAmount || baseAmount <= 0) {
+      return res.status(400).json({ error: 'Please provide a valid bill amount.' });
+    }
+
+    // Compute automated 18% GST tax breakdown
+    const taxBreakdown = calculateBillTax(baseAmount);
+    const totalAmount = taxBreakdown.totalAmount;
 
     // Check payment method logic
     if (paymentMethod === 'upi') {
@@ -47,31 +64,30 @@ router.post('/pay', protect, fraudDetection, async (req: AuthRequest, res: Respo
       const bank = await BankAccount.findOne({ _id: bankAccountId, user: req.user._id });
       if (!bank) return res.status(404).json({ error: 'Bank account not found' });
       
-      if (bank.balance < amount) {
+      if (bank.balance < totalAmount) {
         return res.status(400).json({ error: 'Insufficient bank balance for UPI payment!' });
       }
       
-      // Deduct from bank
-      bank.balance -= amount;
+      // Deduct total amount (base + GST) from bank
+      bank.balance -= totalAmount;
       await bank.save();
 
     } else if (paymentMethod === 'card') {
       // Simulate Card Payment Approval
-      // In a real app, this would call a payment gateway (Stripe/Razorpay) using the entered card details.
-      console.log(`[Card Payment] Successfully charged ₹${amount} to card for ${service}`);
+      console.log(`[Card Payment] Successfully charged ₹${totalAmount} (incl. GST ₹${taxBreakdown.taxAmount}) to card for ${service}`);
       
     } else {
       // Default to Wallet
       const wallet = await Wallet.findOne({ user: req.user._id });
       if (!wallet) return res.status(404).json({ error: 'Wallet not found' });
 
-      if (wallet.balance < amount) {
+      if (wallet.balance < totalAmount) {
         return res.status(400).json({ error: 'Insufficient wallet balance to pay this bill!' });
       }
 
-      // Deduct the amount
-      wallet.balance -= amount;
-      // Give them some reward points for using Paystream!
+      // Deduct total amount (base + GST)
+      wallet.balance -= totalAmount;
+      // Give them some reward points for using NexaPay!
       wallet.rewardPoints += 10;
       await wallet.save(); 
     }
@@ -83,7 +99,7 @@ router.post('/pay', protect, fraudDetection, async (req: AuthRequest, res: Respo
     const transaction = await Transaction.create({
       senderId: req.user._id,
       title: `${service} Payment via ${paymentMethod.toUpperCase()}`,
-      amount: amount,
+      amount: totalAmount,
       category: aiCategory,
       type: 'BILL_PAYMENT',
       status: 'SUCCESS'
@@ -92,7 +108,8 @@ router.post('/pay', protect, fraudDetection, async (req: AuthRequest, res: Respo
     res.json({
       message: 'Bill paid successfully!',
       transaction,
-      paymentMethod
+      paymentMethod,
+      taxBreakdown
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

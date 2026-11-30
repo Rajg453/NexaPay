@@ -6,7 +6,7 @@ import Wallet from '../models/Wallet';
 
 const generateTokens = (id: string) => {
   const accessToken = jwt.sign({ id }, process.env.JWT_SECRET || 'secret123', {
-    expiresIn: '15m', // Short-lived access token
+    expiresIn: '7d', // Extended to 7 days so sessions don't expire every 15 minutes
   });
   const refreshToken = jwt.sign({ id }, process.env.JWT_REFRESH_SECRET || 'refreshSecret123', {
     expiresIn: '7d', // Long-lived refresh token

@@ -1,0 +1,39 @@
+services:
+  # Local MongoDB database container
+  mongo:
+    image: mongo:7
+    container_name: nexapay-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # Express + TypeScript backend container
+  backend:
+    build: ./backend
+    container_name: nexapay-backend
+    ports:
+      - "5000:5000"
+    env_file:
+      - ./backend/.env
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongo:27017/paystream
+    depends_on:
+      - mongo
+
+  # Vite React + Nginx frontend container
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:5000/api
+    container_name: nexapay-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
+

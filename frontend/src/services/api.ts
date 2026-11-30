@@ -1,6 +1,7 @@
 // A utility wrapper around fetch that automatically adds the JWT token to requests
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+// Default to port 5000 to match backend/.env PORT
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
   const token = localStorage.getItem('token');

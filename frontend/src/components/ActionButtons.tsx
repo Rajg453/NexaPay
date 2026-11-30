@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { ScanAndPay } from './ScanAndPay';
 import { ReceiveMoneyQR } from './ReceiveMoneyQR';
+import { SendToMobile } from './SendToMobile';
 
 export const ActionButtons = () => {
   const [showScanner, setShowScanner] = useState(false);
   const [showQR, setShowQR] = useState(false);
+  const [showMobile, setShowMobile] = useState(false);
 
   const ActionIcon = ({ icon, label, onClick }: { icon: string, label: string, onClick?: () => void }) => (
     <div 
@@ -43,13 +45,14 @@ export const ActionButtons = () => {
       
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
         <ActionIcon icon="📷" label="Scan & Pay" onClick={() => setShowScanner(true)} />
-        <ActionIcon icon="📱" label="To Mobile" />
+        <ActionIcon icon="📱" label="To Mobile" onClick={() => setShowMobile(true)} />
         <ActionIcon icon="💳" label="Receive QR" onClick={() => setShowQR(true)} />
         <ActionIcon icon="🏦" label="To Bank" />
       </div>
 
       {showScanner && <ScanAndPay onClose={() => setShowScanner(false)} />}
       {showQR && <ReceiveMoneyQR onClose={() => setShowQR(false)} />}
+      {showMobile && <SendToMobile onClose={() => setShowMobile(false)} />}
     </div>
   );
 };

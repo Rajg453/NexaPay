@@ -25,7 +25,8 @@ export const NexaAI = () => {
     setIsLoading(true);
 
     try {
-      const response = await apiFetch('/ai/advisor', {
+      // Backend mounts aiRoutes at /api, so the route is /api/advisor
+      const response = await apiFetch('/advisor', {
         method: 'POST',
         body: JSON.stringify({ question: text })
       });

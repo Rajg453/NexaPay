@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import React, { useState, useEffect, useRef } from 'react';
+import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
+import { apiFetch } from '../services/api';
 
 interface ScanAndPayProps {
   onClose: () => void;
@@ -17,6 +18,46 @@ export const ScanAndPay = ({ onClose }: ScanAndPayProps) => {
   const [fraudScore, setFraudScore] = useState(0);
   const [fraudReasons, setFraudReasons] = useState<string[]>([]);
   const [otpInput, setOtpInput] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Shared helper to process QR payload from camera, uploaded image, or demo button
+  const handleDecodedQR = (decodedText: string) => {
+    try {
+      const data = JSON.parse(decodedText);
+      if (!data.userId) throw new Error("Invalid QR Code Format");
+
+      setLoading(true);
+      setTimeout(() => {
+        setScanData({
+          userId: data.userId,
+          amount: data.amount,
+          name: data.name || "NexaPay User",
+        });
+        if (data.amount) {
+          setAmountInput(data.amount.toString());
+        }
+        setLoading(false);
+      }, 400);
+    } catch (error) {
+      console.error("Failed to parse QR code", error);
+      alert("Invalid NexaPay QR Code");
+    }
+  };
+
+  // Scan QR from an uploaded image file (useful on laptops without a camera)
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const html5QrCode = new Html5Qrcode("qr-file-reader");
+      const decodedText = await html5QrCode.scanFile(file, false);
+      html5QrCode.clear();
+      handleDecodedQR(decodedText);
+    } catch (err) {
+      console.error("QR file scan failed:", err);
+      alert("Could not detect a valid NexaPay QR code in that image.");
+    }
+  };
 
   useEffect(() => {
     // Only initialize scanner if we haven't scanned anything yet
@@ -30,41 +71,11 @@ export const ScanAndPay = ({ onClose }: ScanAndPayProps) => {
 
     scanner.render(
       async (decodedText) => {
-        try {
-          // Pause scanner after successful scan
-          scanner.clear();
-          
-          const data = JSON.parse(decodedText);
-          
-          if (!data.userId) throw new Error("Invalid QR Code Format");
-          
-          setLoading(true);
-          // Fetch the receiver's name from backend
-          // We mock this slightly for the frontend only version, but in a full app we'd fetch:
-          // const res = await fetch(`http://localhost:3000/api/auth/user/${data.userId}`);
-          // const user = await res.json();
-          
-          // Simulated backend delay and response
-          setTimeout(() => {
-            setScanData({
-              userId: data.userId,
-              amount: data.amount,
-              name: "Raj", // Simulated response from backend
-            });
-            if (data.amount) {
-              setAmountInput(data.amount.toString());
-            }
-            setLoading(false);
-          }, 1000);
-
-        } catch (error) {
-          console.error("Failed to parse QR code", error);
-          alert("Invalid NexaPay QR Code");
-          // Optionally restart scanner here
-        }
+        scanner.clear().catch(console.error);
+        handleDecodedQR(decodedText);
       },
-      (error) => {
-        // We ignore scan errors because it errors on every frame it doesn't see a QR code
+      () => {
+        // Ignore frame-by-frame scan misses
       }
     );
 
@@ -194,6 +205,34 @@ export const ScanAndPay = ({ onClose }: ScanAndPayProps) => {
             </p>
             {/* The html5-qrcode scanner will inject into this div */}
             <div id="reader" style={{ width: '100%', borderRadius: '16px', overflow: 'hidden' }}></div>
+            <div id="qr-file-reader" style={{ display: 'none' }}></div>
+
+            {/* Desktop-friendly QR simulation options */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                style={{ display: 'none' }}
+              />
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => fileInputRef.current?.click()}
+                style={{ width: '100%' }}
+              >
+                🖼️ Upload QR Image
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => handleDecodedQR(JSON.stringify({ userId: '6abea548ce69d40c8e63ec64', name: 'Demo Merchant (Coffee)', amount: 150 }))}
+                style={{ width: '100%' }}
+              >
+                ⚡ Simulate Demo QR Scan (₹150)
+              </button>
+            </div>
           </div>
         )}
 
